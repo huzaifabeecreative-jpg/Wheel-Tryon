@@ -1,0 +1,1082 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Wheel Try-On</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8C97A;
+    --dark: #0A0A0A;
+    --mid: #1A1A1A;
+    --surface: #111111;
+    --text: #F5F5F0;
+    --muted: #888880;
+    --accent: #C9A84C;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- TOP BAR ---- */
+  #topbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 16px 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, transparent 100%);
+  }
+
+  .brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 3px;
+    color: var(--gold);
+  }
+
+  .brand span { color: var(--text); }
+
+  #close-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    border: none;
+    color: var(--text);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  /* ---- START SCREEN ---- */
+  #start-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 200;
+    background: var(--dark);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 24px;
+    text-align: center;
+  }
+
+  .wheel-preview {
+    width: 180px;
+    height: 180px;
+    margin-bottom: 32px;
+    position: relative;
+    animation: spin-slow 8s linear infinite;
+  }
+
+  @keyframes spin-slow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .wheel-preview img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+  }
+
+  .wheel-preview-fallback {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .start-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    letter-spacing: 4px;
+    line-height: 1;
+    margin-bottom: 12px;
+    color: var(--text);
+  }
+
+  .start-title em {
+    color: var(--gold);
+    font-style: normal;
+  }
+
+  .start-subtitle {
+    font-size: 14px;
+    color: var(--muted);
+    max-width: 280px;
+    line-height: 1.6;
+    margin-bottom: 40px;
+  }
+
+  .start-steps {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 40px;
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .step {
+    flex: 1;
+    background: var(--mid);
+    border: 1px solid rgba(201,168,76,0.15);
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+  }
+
+  .step-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    color: var(--gold);
+    display: block;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .step-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    line-height: 1.4;
+    display: block;
+  }
+
+  #start-btn {
+    background: var(--gold);
+    color: var(--dark);
+    border: none;
+    padding: 16px 48px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 3px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s;
+    box-shadow: 0 0 30px rgba(201,168,76,0.3);
+  }
+
+  #start-btn:active { transform: scale(0.97); background: var(--gold-light); }
+
+  /* ---- CAMERA VIEW ---- */
+  #camera-view {
+    position: absolute;
+    inset: 0;
+    display: none;
+  }
+
+  #video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* ---- CANVAS OVERLAY ---- */
+  #canvas-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* ---- WHEEL OVERLAY (the draggable rim) ---- */
+  #wheel-overlay {
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    cursor: grab;
+    touch-action: none;
+    display: none;
+    transform-origin: center center;
+    user-select: none;
+    filter: drop-shadow(0 0 20px rgba(201,168,76,0.4));
+  }
+
+  #wheel-overlay:active { cursor: grabbing; }
+
+  #wheel-overlay img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  #wheel-overlay .wheel-svg-fallback {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Resize handle */
+  #resize-handle {
+    position: absolute;
+    bottom: -6px;
+    right: -6px;
+    width: 24px;
+    height: 24px;
+    background: var(--gold);
+    border-radius: 50%;
+    cursor: se-resize;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  #resize-handle svg { width: 12px; height: 12px; }
+
+  /* Rotate handle */
+  #rotate-handle {
+    position: absolute;
+    top: -30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 24px;
+    background: var(--gold);
+    border-radius: 50%;
+    cursor: grab;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  /* ---- BOTTOM CONTROLS ---- */
+  #controls {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 16px 20px 36px;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%);
+  }
+
+  /* Wheel selector */
+  #wheel-selector {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  #wheel-selector::-webkit-scrollbar { display: none; }
+
+  .wheel-thumb {
+    flex-shrink: 0;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 4px;
+  }
+
+  .wheel-thumb.active {
+    border-color: var(--gold);
+    box-shadow: 0 0 16px rgba(201,168,76,0.4);
+  }
+
+  .wheel-thumb:active { transform: scale(0.93); }
+
+  .wheel-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* Action row */
+  .action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .hint-text {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+    flex: 1;
+  }
+
+  .hint-text strong {
+    color: var(--gold);
+    display: block;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+
+  #capture-btn {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: transparent;
+    border: 3px solid var(--gold);
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+    transition: transform 0.15s;
+  }
+
+  #capture-btn:active { transform: scale(0.93); }
+
+  #capture-btn::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    background: var(--gold);
+    transition: opacity 0.15s;
+  }
+
+  #add-cart-btn {
+    background: transparent;
+    border: 1.5px solid rgba(201,168,76,0.4);
+    color: var(--gold);
+    padding: 12px 16px;
+    border-radius: 50px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  #add-cart-btn:active { background: rgba(201,168,76,0.1); }
+
+  /* Opacity slider */
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .slider-label {
+    font-size: 11px;
+    color: var(--muted);
+    width: 64px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    height: 3px;
+    -webkit-appearance: none;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: pointer;
+  }
+
+  /* ---- RESULT SCREEN ---- */
+  #result-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 300;
+    background: var(--dark);
+    display: none;
+    flex-direction: column;
+  }
+
+  #result-img {
+    flex: 1;
+    width: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #result-actions {
+    padding: 20px 20px 36px;
+    background: var(--mid);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .result-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-align: center;
+    margin-bottom: 4px;
+  }
+
+  .result-sub {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
+  .result-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .rbtn {
+    padding: 14px;
+    border-radius: 12px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 15px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.15s;
+  }
+
+  .rbtn:active { transform: scale(0.97); }
+
+  .rbtn-retake {
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+  }
+
+  .rbtn-save {
+    background: rgba(201,168,76,0.15);
+    color: var(--gold);
+    border: 1px solid rgba(201,168,76,0.3);
+  }
+
+  .rbtn-cart {
+    grid-column: span 2;
+    background: var(--gold);
+    color: var(--dark);
+    font-size: 17px;
+  }
+
+  /* Instruction overlay */
+  #instruction-toast {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(201,168,76,0.3);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 50px;
+    font-size: 13px;
+    z-index: 150;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 0.5s;
+  }
+
+  #instruction-toast.hidden { opacity: 0; }
+
+  /* Flash effect on capture */
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 250;
+    transition: opacity 0.1s;
+  }
+
+  /* No camera fallback */
+  #no-camera {
+    position: absolute;
+    inset: 0;
+    background: #0d0d0d;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  #no-camera p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  #no-camera strong { color: var(--gold); font-size: 18px; display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- =================== START SCREEN =================== -->
+<div id="start-screen">
+  <div class="wheel-preview">
+    <div class="wheel-preview-fallback">
+      <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="100" cy="100" r="90" stroke="#C9A84C" stroke-width="8" fill="none"/>
+        <circle cx="100" cy="100" r="60" stroke="#C9A84C" stroke-width="4" fill="none" stroke-dasharray="8 6"/>
+        <circle cx="100" cy="100" r="22" fill="#C9A84C" opacity="0.15" stroke="#C9A84C" stroke-width="3"/>
+        <line x1="100" y1="40" x2="100" y2="78" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="100" y1="122" x2="100" y2="160" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="40" y1="100" x2="78" y2="100" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="122" y1="100" x2="160" y2="100" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="57" y1="57" x2="83" y2="83" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="117" y1="117" x2="143" y2="143" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="143" y1="57" x2="117" y2="83" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <line x1="57" y1="143" x2="83" y2="117" stroke="#C9A84C" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="14" fill="#C9A84C"/>
+      </svg>
+    </div>
+  </div>
+
+  <h1 class="start-title">Try It On<br><em>Your Ride</em></h1>
+  <p class="start-subtitle">Point your camera at your car and see how these wheels look — before you buy.</p>
+
+  <div class="start-steps">
+    <div class="step">
+      <span class="step-num">1</span>
+      <span class="step-label">Open camera</span>
+    </div>
+    <div class="step">
+      <span class="step-num">2</span>
+      <span class="step-label">Point at tyre</span>
+    </div>
+    <div class="step">
+      <span class="step-num">3</span>
+      <span class="step-label">Adjust & snap</span>
+    </div>
+  </div>
+
+  <button id="start-btn" onclick="startCamera()">START TRY-ON</button>
+</div>
+
+<!-- =================== CAMERA VIEW =================== -->
+<div id="camera-view">
+  <video id="video" autoplay playsinline muted></video>
+
+  <!-- Wheel draggable overlay -->
+  <div id="wheel-overlay">
+    <img id="wheel-img" src="" alt="Wheel" onerror="showFallbackWheel()">
+    <div id="resize-handle">
+      <svg viewBox="0 0 12 12" fill="none">
+        <path d="M2 10L10 2M6 10L10 6M10 10V2" stroke="#0A0A0A" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div id="rotate-handle">
+      <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
+        <path d="M13.5 2.5A7 7 0 1 0 14 8" stroke="#0A0A0A" stroke-width="2" stroke-linecap="round"/>
+        <polyline points="14,2.5 13.5,5.5 10.5,4.5" stroke="#0A0A0A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Flash effect -->
+  <div id="flash"></div>
+
+  <!-- Instruction toast -->
+  <div id="instruction-toast">Drag to position · Pinch to resize</div>
+
+  <!-- No camera message -->
+  <div id="no-camera" style="display:none;">
+    <p><strong>Camera access needed</strong>Allow camera access in your browser settings, then reload this page to use the try-on feature.</p>
+  </div>
+</div>
+
+<!-- =================== TOP BAR =================== -->
+<div id="topbar" style="display:none;" id="topbar-cam">
+  <span class="brand">ST <span>WHEELS</span></span>
+  <button id="close-btn" onclick="resetToStart()">✕</button>
+</div>
+
+<!-- =================== BOTTOM CONTROLS =================== -->
+<div id="controls" style="display:none;">
+
+  <!-- Opacity blending -->
+  <div class="slider-row">
+    <span class="slider-label">Blend</span>
+    <input type="range" id="opacity-slider" min="30" max="100" value="90" step="1" oninput="updateOpacity(this.value)">
+  </div>
+
+  <!-- Wheel variants -->
+  <div id="wheel-selector">
+    <div class="wheel-thumb active" onclick="selectWheel(0, this)" data-name="ST1 24K Gold">
+      <svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="26" stroke="#C9A84C" stroke-width="3" fill="none"/><circle cx="30" cy="30" r="16" stroke="#C9A84C" stroke-width="2" fill="none" stroke-dasharray="4 3"/><circle cx="30" cy="30" r="6" fill="#C9A84C"/><line x1="30" y1="4" x2="30" y2="14" stroke="#C9A84C" stroke-width="2.5" stroke-linecap="round"/><line x1="30" y1="46" x2="30" y2="56" stroke="#C9A84C" stroke-width="2.5" stroke-linecap="round"/><line x1="4" y1="30" x2="14" y2="30" stroke="#C9A84C" stroke-width="2.5" stroke-linecap="round"/><line x1="46" y1="30" x2="56" y2="30" stroke="#C9A84C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </div>
+    <div class="wheel-thumb" onclick="selectWheel(1, this)" data-name="ST1 Gloss Black">
+      <svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="26" stroke="#888" stroke-width="3" fill="none"/><circle cx="30" cy="30" r="16" stroke="#666" stroke-width="2" fill="none" stroke-dasharray="4 3"/><circle cx="30" cy="30" r="6" fill="#888"/><line x1="30" y1="4" x2="30" y2="14" stroke="#888" stroke-width="2.5" stroke-linecap="round"/><line x1="30" y1="46" x2="30" y2="56" stroke="#888" stroke-width="2.5" stroke-linecap="round"/><line x1="4" y1="30" x2="14" y2="30" stroke="#888" stroke-width="2.5" stroke-linecap="round"/><line x1="46" y1="30" x2="56" y2="30" stroke="#888" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </div>
+    <div class="wheel-thumb" onclick="selectWheel(2, this)" data-name="ST1 Chrome Silver">
+      <svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="26" stroke="#D0D0D0" stroke-width="3" fill="none"/><circle cx="30" cy="30" r="16" stroke="#B0B0B0" stroke-width="2" fill="none" stroke-dasharray="4 3"/><circle cx="30" cy="30" r="6" fill="#D0D0D0"/><line x1="30" y1="4" x2="30" y2="14" stroke="#D0D0D0" stroke-width="2.5" stroke-linecap="round"/><line x1="30" y1="46" x2="30" y2="56" stroke="#D0D0D0" stroke-width="2.5" stroke-linecap="round"/><line x1="4" y1="30" x2="14" y2="30" stroke="#D0D0D0" stroke-width="2.5" stroke-linecap="round"/><line x1="46" y1="30" x2="56" y2="30" stroke="#D0D0D0" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </div>
+    <div class="wheel-thumb" onclick="selectWheel(3, this)" data-name="ST2 Matte Black">
+      <svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="26" stroke="#555" stroke-width="3" fill="rgba(0,0,0,0.3)"/><circle cx="30" cy="30" r="8" fill="#444"/><line x1="30" y1="4" x2="22" y2="22" stroke="#555" stroke-width="3" stroke-linecap="round"/><line x1="56" y1="30" x2="38" y2="22" stroke="#555" stroke-width="3" stroke-linecap="round"/><line x1="46" y1="56" x2="30" y2="38" stroke="#555" stroke-width="3" stroke-linecap="round"/><line x1="14" y1="56" x2="22" y2="38" stroke="#555" stroke-width="3" stroke-linecap="round"/><line x1="4" y1="30" x2="22" y2="38" stroke="#555" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+    <div class="wheel-thumb" onclick="selectWheel(4, this)" data-name="ST3 Gunmetal">
+      <svg viewBox="0 0 60 60" fill="none"><circle cx="30" cy="30" r="26" stroke="#7A7A6A" stroke-width="3" fill="none"/><circle cx="30" cy="30" r="18" stroke="#6A6A5A" stroke-width="1.5" fill="none"/><circle cx="30" cy="30" r="7" fill="#7A7A6A"/><line x1="30" y1="4" x2="30" y2="12" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="30" y1="48" x2="30" y2="56" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="4" y1="30" x2="12" y2="30" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="48" y1="30" x2="56" y2="30" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="10" y1="10" x2="16" y2="16" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="44" y1="44" x2="50" y2="50" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="50" y1="10" x2="44" y2="16" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/><line x1="16" y1="44" x2="10" y2="50" stroke="#7A7A6A" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <div class="hint-text">
+      <strong id="selected-wheel-name">ST1 24K Gold Chrome</strong>
+      Drag · Pinch to resize · Rotate
+    </div>
+    <button id="capture-btn" onclick="capturePhoto()" title="Capture"></button>
+    <button id="add-cart-btn" onclick="addToCart()">ADD TO CART</button>
+  </div>
+</div>
+
+<!-- =================== RESULT SCREEN =================== -->
+<div id="result-screen">
+  <img id="result-img" alt="Your wheel try-on">
+  <div id="result-actions">
+    <div class="result-title">Looks Amazing.</div>
+    <div class="result-sub" id="result-wheel-name">ST1 24K Gold Chrome · Your ride</div>
+    <div class="result-btns">
+      <button class="rbtn rbtn-retake" onclick="retake()">RETAKE</button>
+      <button class="rbtn rbtn-save" onclick="savePhoto()">SAVE PHOTO</button>
+      <button class="rbtn rbtn-cart" onclick="addToCart()">ADD TO CART — CHF 4,800</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WHEEL_NAMES = [
+  'ST1 24K Gold Chrome',
+  'ST1 Gloss Black',
+  'ST1 Chrome Silver',
+  'ST2 Matte Black',
+  'ST3 Gunmetal'
+];
+
+// Replace these URLs with actual transparent PNG paths from Shopify CDN
+// e.g. 'https://cdn.shopify.com/s/files/1/..../st1-gold.png'
+const WHEEL_IMAGES = [
+  null, // slot 0: ST1 Gold — set to CDN URL when ready
+  null, // slot 1: ST1 Black
+  null, // slot 2: ST1 Silver
+  null, // slot 3: ST2 Matte Black
+  null, // slot 4: ST3 Gunmetal
+];
+
+let currentWheelIdx = 0;
+let stream = null;
+let overlayEl = null;
+let wheelImg = null;
+let dragging = false;
+let resizing = false;
+let rotating = false;
+
+let overlayX = 0, overlayY = 0;
+let overlaySize = 200;
+let overlayRotation = 0;
+let dragStartX = 0, dragStartY = 0;
+let resizeStartSize = 200;
+let resizeStartDist = 0;
+let rotateStartAngle = 0;
+let rotateStartRotation = 0;
+let pinchActive = false;
+let pinchStartDist = 0;
+let pinchStartSize = 0;
+
+function startCamera() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('camera-view').style.display = 'block';
+  document.getElementById('topbar').style.display = 'flex';
+  document.getElementById('controls').style.display = 'block';
+
+  overlayEl = document.getElementById('wheel-overlay');
+  wheelImg = document.getElementById('wheel-img');
+
+  const constraints = {
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
+    }
+  };
+
+  navigator.mediaDevices.getUserMedia(constraints)
+    .then(s => {
+      stream = s;
+      const video = document.getElementById('video');
+      video.srcObject = s;
+      video.play();
+
+      // Position wheel in center of screen
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      overlayX = (vw - overlaySize) / 2;
+      overlayY = (vh - overlaySize) / 2;
+      positionOverlay();
+
+      overlayEl.style.display = 'block';
+      loadWheelImage(0);
+      setupGestures();
+      showToastTimed();
+    })
+    .catch(err => {
+      console.warn('Camera error:', err);
+      document.getElementById('no-camera').style.display = 'flex';
+      // Still show the overlay in demo mode on a dark bg
+      overlayEl.style.display = 'block';
+      loadWheelImage(0);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      overlayX = (vw - overlaySize) / 2;
+      overlayY = (vh - overlaySize) / 2;
+      positionOverlay();
+      setupGestures();
+    });
+}
+
+function loadWheelImage(idx) {
+  const src = WHEEL_IMAGES[idx];
+  if (src) {
+    wheelImg.src = src;
+    wheelImg.style.display = 'block';
+    overlayEl.querySelector('.wheel-svg-fb') && overlayEl.querySelector('.wheel-svg-fb').remove();
+  } else {
+    showFallbackWheel(idx);
+  }
+}
+
+function showFallbackWheel(idx) {
+  wheelImg.style.display = 'none';
+  const existing = overlayEl.querySelector('.wheel-svg-fb');
+  if (existing) existing.remove();
+
+  const colors = ['#C9A84C', '#444444', '#C8C8C8', '#333333', '#7A7A6A'];
+  const c = colors[idx !== undefined ? idx : currentWheelIdx];
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 200 200');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('class', 'wheel-svg-fb');
+  svg.style.cssText = 'width:100%;height:100%;';
+
+  const spokes = 8;
+  svg.innerHTML = `
+    <circle cx="100" cy="100" r="90" stroke="${c}" stroke-width="10" fill="none" opacity="0.9"/>
+    <circle cx="100" cy="100" r="70" stroke="${c}" stroke-width="2" fill="none" stroke-dasharray="6 5" opacity="0.5"/>
+    <circle cx="100" cy="100" r="50" stroke="${c}" stroke-width="2" fill="none" opacity="0.3"/>
+    ${Array.from({length: spokes}, (_, i) => {
+      const angle = (i * 360 / spokes) * Math.PI / 180;
+      const x1 = 100 + 28 * Math.cos(angle);
+      const y1 = 100 + 28 * Math.sin(angle);
+      const x2 = 100 + 88 * Math.cos(angle);
+      const y2 = 100 + 88 * Math.sin(angle);
+      return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`;
+    }).join('')}
+    <circle cx="100" cy="100" r="22" fill="${c}" opacity="0.15"/>
+    <circle cx="100" cy="100" r="22" stroke="${c}" stroke-width="3" fill="none"/>
+    <circle cx="100" cy="100" r="10" fill="${c}"/>
+  `;
+
+  overlayEl.insertBefore(svg, overlayEl.firstChild);
+}
+
+function positionOverlay() {
+  overlayEl.style.left = overlayX + 'px';
+  overlayEl.style.top = overlayY + 'px';
+  overlayEl.style.width = overlaySize + 'px';
+  overlayEl.style.height = overlaySize + 'px';
+  overlayEl.style.transform = `rotate(${overlayRotation}deg)`;
+}
+
+function selectWheel(idx, el) {
+  currentWheelIdx = idx;
+  document.querySelectorAll('.wheel-thumb').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('selected-wheel-name').textContent = WHEEL_NAMES[idx];
+  loadWheelImage(idx);
+}
+
+function updateOpacity(val) {
+  overlayEl.style.opacity = val / 100;
+}
+
+function showToastTimed() {
+  const toast = document.getElementById('instruction-toast');
+  setTimeout(() => toast.classList.add('hidden'), 3000);
+}
+
+// ======== TOUCH & MOUSE GESTURES ========
+function setupGestures() {
+  const el = overlayEl;
+  const resizeHandle = document.getElementById('resize-handle');
+  const rotateHandle = document.getElementById('rotate-handle');
+
+  // ---- DRAG ----
+  el.addEventListener('mousedown', onDragStart);
+  el.addEventListener('touchstart', onDragStart, {passive: false});
+
+  function onDragStart(e) {
+    if (e.target === resizeHandle || e.target.closest('#resize-handle')) return;
+    if (e.target === rotateHandle || e.target.closest('#rotate-handle')) return;
+    if (e.touches && e.touches.length === 2) return;
+    e.preventDefault();
+    dragging = true;
+    const pt = e.touches ? e.touches[0] : e;
+    dragStartX = pt.clientX - overlayX;
+    dragStartY = pt.clientY - overlayY;
+  }
+
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('touchmove', onMove, {passive: false});
+
+  function onMove(e) {
+    // Pinch-to-resize
+    if (e.touches && e.touches.length === 2) {
+      e.preventDefault();
+      if (!pinchActive) {
+        pinchActive = true;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStartDist = Math.hypot(dx, dy);
+        pinchStartSize = overlaySize;
+      }
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      overlaySize = Math.max(80, Math.min(500, pinchStartSize * (dist / pinchStartDist)));
+      positionOverlay();
+      return;
+    } else {
+      pinchActive = false;
+    }
+
+    if (dragging && !resizing && !rotating) {
+      e.preventDefault();
+      const pt = e.touches ? e.touches[0] : e;
+      overlayX = pt.clientX - dragStartX;
+      overlayY = pt.clientY - dragStartY;
+      positionOverlay();
+    }
+    if (resizing) {
+      e.preventDefault();
+      const pt = e.touches ? e.touches[0] : e;
+      const elRect = overlayEl.getBoundingClientRect();
+      const cx = elRect.left + elRect.width / 2;
+      const cy = elRect.top + elRect.height / 2;
+      const dist = Math.hypot(pt.clientX - cx, pt.clientY - cy);
+      overlaySize = Math.max(80, Math.min(500, dist * 2));
+      positionOverlay();
+    }
+    if (rotating) {
+      e.preventDefault();
+      const pt = e.touches ? e.touches[0] : e;
+      const elRect = overlayEl.getBoundingClientRect();
+      const cx = elRect.left + elRect.width / 2;
+      const cy = elRect.top + elRect.height / 2;
+      const angle = Math.atan2(pt.clientY - cy, pt.clientX - cx) * 180 / Math.PI;
+      overlayRotation = rotateStartRotation + (angle - rotateStartAngle);
+      positionOverlay();
+    }
+  }
+
+  document.addEventListener('mouseup', onEnd);
+  document.addEventListener('touchend', onEnd);
+
+  function onEnd() {
+    dragging = false;
+    resizing = false;
+    rotating = false;
+    pinchActive = false;
+  }
+
+  // ---- RESIZE HANDLE ----
+  resizeHandle.addEventListener('mousedown', onResizeStart);
+  resizeHandle.addEventListener('touchstart', onResizeStart, {passive: false});
+
+  function onResizeStart(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    resizing = true;
+    resizeStartSize = overlaySize;
+    const pt = e.touches ? e.touches[0] : e;
+    const elRect = overlayEl.getBoundingClientRect();
+    const cx = elRect.left + elRect.width / 2;
+    const cy = elRect.top + elRect.height / 2;
+    resizeStartDist = Math.hypot(pt.clientX - cx, pt.clientY - cy);
+  }
+
+  // ---- ROTATE HANDLE ----
+  rotateHandle.addEventListener('mousedown', onRotateStart);
+  rotateHandle.addEventListener('touchstart', onRotateStart, {passive: false});
+
+  function onRotateStart(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    rotating = true;
+    const pt = e.touches ? e.touches[0] : e;
+    const elRect = overlayEl.getBoundingClientRect();
+    const cx = elRect.left + elRect.width / 2;
+    const cy = elRect.top + elRect.height / 2;
+    rotateStartAngle = Math.atan2(pt.clientY - cy, pt.clientX - cx) * 180 / Math.PI;
+    rotateStartRotation = overlayRotation;
+  }
+}
+
+// ======== CAPTURE ========
+function capturePhoto() {
+  const video = document.getElementById('video');
+  const flash = document.getElementById('flash');
+
+  // Flash effect
+  flash.style.opacity = '1';
+  setTimeout(() => { flash.style.opacity = '0'; }, 100);
+
+  const canvas = document.createElement('canvas');
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  canvas.width = vw;
+  canvas.height = vh;
+
+  const ctx = canvas.getContext('2d');
+
+  // Draw video frame
+  if (video.srcObject) {
+    const vRatio = video.videoWidth / video.videoHeight;
+    const sRatio = vw / vh;
+    let sx, sy, sw, sh;
+    if (vRatio > sRatio) {
+      sh = video.videoHeight;
+      sw = sh * sRatio;
+      sx = (video.videoWidth - sw) / 2;
+      sy = 0;
+    } else {
+      sw = video.videoWidth;
+      sh = sw / sRatio;
+      sx = 0;
+      sy = (video.videoHeight - sh) / 2;
+    }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, vw, vh);
+  } else {
+    ctx.fillStyle = '#111';
+    ctx.fillRect(0, 0, vw, vh);
+  }
+
+  // Draw wheel overlay
+  ctx.save();
+  const cx = overlayX + overlaySize / 2;
+  const cy = overlayY + overlaySize / 2;
+  ctx.translate(cx, cy);
+  ctx.rotate(overlayRotation * Math.PI / 180);
+  ctx.globalAlpha = parseFloat(overlayEl.style.opacity || 0.9);
+
+  const img = document.getElementById('wheel-img');
+  if (img.complete && img.naturalWidth > 0 && img.src) {
+    ctx.drawImage(img, -overlaySize / 2, -overlaySize / 2, overlaySize, overlaySize);
+  } else {
+    // Draw SVG fallback as canvas
+    drawSvgFallbackOnCanvas(ctx, overlaySize, currentWheelIdx);
+  }
+  ctx.restore();
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  showResult(dataUrl);
+}
+
+function drawSvgFallbackOnCanvas(ctx, size, idx) {
+  const colors = ['#C9A84C', '#444444', '#C8C8C8', '#333333', '#7A7A6A'];
+  const c = colors[idx];
+  const r = size / 2;
+  const spokes = 8;
+
+  ctx.strokeStyle = c;
+  ctx.lineWidth = size * 0.05;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.lineWidth = size * 0.025;
+  for (let i = 0; i < spokes; i++) {
+    const angle = (i * 360 / spokes) * Math.PI / 180;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * r * 0.28, Math.sin(angle) * r * 0.28);
+    ctx.lineTo(Math.cos(angle) * r * 0.88, Math.sin(angle) * r * 0.88);
+    ctx.stroke();
+  }
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.12, 0, Math.PI * 2);
+  ctx.fillStyle = c;
+  ctx.fill();
+}
+
+function showResult(dataUrl) {
+  document.getElementById('camera-view').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+  document.getElementById('topbar').style.display = 'none';
+
+  const resultScreen = document.getElementById('result-screen');
+  resultScreen.style.display = 'flex';
+  document.getElementById('result-img').src = dataUrl;
+  document.getElementById('result-wheel-name').textContent = WHEEL_NAMES[currentWheelIdx] + ' · Your ride';
+}
+
+function retake() {
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('camera-view').style.display = 'block';
+  document.getElementById('controls').style.display = 'block';
+  document.getElementById('topbar').style.display = 'flex';
+}
+
+function savePhoto() {
+  const img = document.getElementById('result-img').src;
+  const a = document.createElement('a');
+  a.href = img;
+  a.download = 'my-wheel-tryon.jpg';
+  a.click();
+}
+
+function addToCart() {
+  // Hook this to your Shopify AJAX cart API
+  // fetch('/cart/add.js', { method: 'POST', body: JSON.stringify({ id: VARIANT_ID, quantity: 1 }) ... })
+  alert('Add to cart functionality — connect your Shopify variant ID here.');
+}
+
+function resetToStart() {
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  document.getElementById('camera-view').style.display = 'none';
+  document.getElementById('controls').style.display = 'none';
+  document.getElementById('topbar').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'flex';
+  document.getElementById('instruction-toast').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
